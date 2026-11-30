@@ -39,7 +39,13 @@ jobs:
         run: flutter pub get
 
       - name: Build release APK
-        run: flutter build apk --release
+        run: |
+          set -o pipefail
+          if ! flutter build apk --release 2>&1 | tee build.log; then
+            ERR=$(tail -n 80 build.log | python3 -c "import sys; s=sys.stdin.read(); print(s.replace('%','%25').replace('\r','%0D').replace('\n','%0A'))")
+            echo "::error title=Build failure::$ERR"
+            exit 1
+          fi
 
       - name: Verify APK signature
         run: |
