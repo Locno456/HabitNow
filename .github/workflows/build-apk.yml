@@ -19,14 +19,38 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Setup Java
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
           cache: 'gradle'
+
+      - name: Configure Gradle Maven mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cat << 'EOF' > ~/.gradle/init.d/maven-mirror.gradle
+          def mirrorMaven = { ArtifactRepository repo ->
+              if (repo instanceof MavenArtifactRepository) {
+                  def url = repo.url.toString()
+                  if (url.startsWith('https://repo.maven.apache.org/maven2') || url.startsWith('https://repo1.maven.org/maven2')) {
+                      repo.url = uri('https://maven-central.storage-download.googleapis.com/maven2')
+                  }
+              }
+          }
+
+          gradle.settingsEvaluated { settings ->
+              settings.pluginManagement.repositories.all mirrorMaven
+              settings.dependencyResolutionManagement.repositories.all mirrorMaven
+          }
+
+          gradle.beforeProject { project ->
+              project.buildscript.repositories.all mirrorMaven
+              project.repositories.all mirrorMaven
+          }
+          EOF
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
